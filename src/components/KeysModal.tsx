@@ -160,6 +160,44 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
     }
   };
 
+  const activePreset = (presets as Record<string, typeof CHAT_PROVIDER_PRESETS.gemini>)[provider];
+
+  const quickChatPicks: ChatProviderKind[] = [
+    'opencode_zen',
+    '9router_local',
+    '9router_cloud',
+    'nvidia',
+    'openrouter',
+    'gemini',
+    'openai',
+    'anthropic',
+    'groq',
+    'cerebras',
+    'github_models',
+    'chutes',
+    'pollinations',
+    'deepseek',
+  ];
+
+  const quickVideoPicks: VideoProviderKind[] = [
+    'gemini_veo',
+    'openai_sora',
+    'fal',
+    'runway',
+    'luma',
+    'kling',
+    'pika',
+    'minimax_hailuo',
+    'seedance',
+  ];
+
+  const chatGroups: Array<{ label: string; group: 'router' | 'inference' | 'major' | 'local' }> = [
+    { label: 'Router, Gateway & Ücretsiz Ağlar (OpenCode, 9Router...)', group: 'router' },
+    { label: 'Hızlı GPU & Çıkarım (NVIDIA NIM, Groq, Cerebras...)', group: 'inference' },
+    { label: 'Büyük Resmi Model Sağlayıcıları', group: 'major' },
+    { label: 'Yerel & Özel Endpointler', group: 'local' },
+  ];
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-surface-950/95 backdrop-blur-md">
       <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3.5">
@@ -191,7 +229,7 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
                   : 'bg-surface-800 text-zinc-400'
               }`}
             >
-              <MessageSquare className="h-3.5 w-3.5" /> Sohbet / Çok Modlu API
+              <MessageSquare className="h-3.5 w-3.5" /> Sohbet / Çok Modlu ({Object.keys(CHAT_PROVIDER_PRESETS).length})
             </button>
             <button
               type="button"
@@ -202,8 +240,33 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
                   : 'bg-surface-800 text-zinc-400'
               }`}
             >
-              <Film className="h-3.5 w-3.5" /> Video Üretim API
+              <Film className="h-3.5 w-3.5" /> Video API ({Object.keys(VIDEO_PROVIDER_PRESETS).length})
             </button>
+          </div>
+
+          {/* Quick-Pick Provider Chips */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {(category === 'chat' ? quickChatPicks : quickVideoPicks).map((pid) => {
+              const p = (presets as Record<string, typeof CHAT_PROVIDER_PRESETS.gemini>)[pid];
+              if (!p) return null;
+              const active = provider === pid;
+              return (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => handleSelectProvider(pid)}
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                    active
+                      ? category === 'video'
+                        ? 'bg-fuchsia-600 text-white'
+                        : 'bg-indigo-600 text-white'
+                      : 'border border-zinc-700 bg-surface-950 text-zinc-300'
+                  }`}
+                >
+                  {p.name.split(' (')[0]}
+                </button>
+              );
+            })}
           </div>
 
           <div>
@@ -212,10 +275,7 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
               type="password"
               value={apiKey}
               onChange={(e) => handleKeyChange(e.target.value)}
-              placeholder={
-                (presets as Record<string, typeof CHAT_PROVIDER_PRESETS.gemini>)[provider]?.keyPlaceholder ||
-                'API key yapıştır...'
-              }
+              placeholder={activePreset?.keyPlaceholder || 'API key yapıştır...'}
               className="w-full rounded-xl border border-zinc-700 bg-surface-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
             />
             {detectedNote && (
@@ -235,11 +295,23 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
                 }
                 className="w-full rounded-xl border border-zinc-700 bg-surface-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
               >
-                {Object.values(presets).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {category === 'chat'
+                  ? chatGroups.map((g) => (
+                      <optgroup key={g.group} label={g.label}>
+                        {Object.values(CHAT_PROVIDER_PRESETS)
+                          .filter((p) => p.group === g.group)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))
+                  : Object.values(VIDEO_PROVIDER_PRESETS).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
               </select>
             </div>
 
@@ -249,7 +321,7 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
                 type="text"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="Örn: Kişisel Gemini / İş OpenAI"
+                placeholder="Örn: OpenCode / NVIDIA / 9Router"
                 className="w-full rounded-xl border border-zinc-700 bg-surface-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -275,6 +347,12 @@ export const KeysModal: React.FC<KeysModalProps> = ({ open, onClose }) => {
               />
             </div>
           </div>
+
+          {activePreset?.notes && (
+            <p className="rounded-xl bg-surface-950/70 px-3 py-2 text-[11px] text-zinc-400">
+              {activePreset.notes}
+            </p>
+          )}
 
           {provider === 'custom_video' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

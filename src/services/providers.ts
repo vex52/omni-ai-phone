@@ -6,9 +6,17 @@ import {
   VideoProviderKind,
 } from '../types';
 
+export type ProviderGroup =
+  | 'router'
+  | 'inference'
+  | 'major'
+  | 'local'
+  | 'video';
+
 export interface ProviderPreset {
   id: ChatProviderKind | VideoProviderKind;
   name: string;
+  group: ProviderGroup;
   category: 'chat' | 'video';
   defaultBaseUrl: string;
   defaultModel: string;
@@ -19,20 +27,326 @@ export interface ProviderPreset {
 }
 
 export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
-  openai: {
-    id: 'openai',
-    name: 'OpenAI (GPT / o-serisi)',
+  // === 1. Router, Gateway & Ücretsiz Ağlar ===
+  opencode_zen: {
+    id: 'opencode_zen',
+    name: 'OpenCode Zen',
+    group: 'router',
     category: 'chat',
-    defaultBaseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o',
-    suggestedModels: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'gpt-4o-audio-preview'],
-    keyPlaceholder: 'sk-proj-... veya sk-...',
-    requiresKey: true,
-    notes: 'Görsel, ses (Whisper/Audio) ve belge analizi destekler.',
+    defaultBaseUrl: 'https://opencode.ai/zen/v1',
+    defaultModel: 'big-pickle',
+    suggestedModels: ['big-pickle', 'glm-4.7-free', 'kimi-k2.5-free', 'gpt-5-nano', 'claude-sonnet-4-5'],
+    keyPlaceholder: 'OpenCode Zen API Key (veya public)',
+    requiresKey: false,
+    notes: 'OpenCode Zen ücretsiz/ücretli model geçidi. Canlı modeller için Yenile butonunu kullan.',
   },
+  '9router_local': {
+    id: '9router_local',
+    name: '9Router (Yerel / Termux)',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'http://127.0.0.1:20128/v1',
+    defaultModel: 'cc/claude-sonnet-4-5',
+    suggestedModels: ['cc/claude-sonnet-4-5', 'gc/gemini-2.5-flash', 'if/qwen3-coder'],
+    keyPlaceholder: '9Router Master Key (opsiyonel)',
+    requiresKey: false,
+    notes: 'Yerel çalışan 9Router gateway (varsayılan port 20128).',
+  },
+  '9router_cloud': {
+    id: '9router_cloud',
+    name: '9Router (Bulut)',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.router9.com/v1',
+    defaultModel: 'auto',
+    suggestedModels: ['auto', 'claude-sonnet-4', 'gpt-4o', 'gemini-2.5-flash'],
+    keyPlaceholder: '9Router Cloud API Key...',
+    requiresKey: true,
+    notes: 'Bulut tabanlı 9Router API geçidi.',
+  },
+  openrouter: {
+    id: 'openrouter',
+    name: 'OpenRouter (300+ Model)',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://openrouter.ai/api/v1',
+    defaultModel: 'google/gemini-2.5-flash',
+    suggestedModels: [
+      'google/gemini-2.5-flash',
+      'anthropic/claude-sonnet-4',
+      'openai/gpt-4o',
+      'deepseek/deepseek-chat-v3-0324',
+      'meta-llama/llama-4-maverick',
+    ],
+    keyPlaceholder: 'sk-or-v1-...',
+    requiresKey: true,
+    notes: 'Tek API key ile yüzlerce ücretsiz (:free) ve ücretli modele erişim.',
+  },
+  requesty: {
+    id: 'requesty',
+    name: 'Requesty Router',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://router.requesty.ai/v1',
+    defaultModel: 'openai/gpt-4o',
+    suggestedModels: ['openai/gpt-4o', 'anthropic/claude-sonnet-4', 'google/gemini-2.5-flash'],
+    keyPlaceholder: 'rqsty-...',
+    requiresKey: true,
+    notes: '600+ model destekli birleşik AI yönlendirici.',
+  },
+  kilo_gateway: {
+    id: 'kilo_gateway',
+    name: 'Kilo Gateway',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.kilo.ai/api/gateway',
+    defaultModel: 'anthropic/claude-sonnet-4',
+    suggestedModels: ['anthropic/claude-sonnet-4', 'openai/gpt-4o', 'google/gemini-2.5-flash'],
+    keyPlaceholder: 'Kilo API Key...',
+    requiresKey: true,
+    notes: 'Kilo Code evrensel model gateway.',
+  },
+  chutes: {
+    id: 'chutes',
+    name: 'Chutes AI (Bittensor)',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://llm.chutes.ai/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3-0324',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3-0324', 'deepseek-ai/DeepSeek-R1', 'Qwen/Qwen3-235B-A22B'],
+    keyPlaceholder: 'cpk_...',
+    requiresKey: true,
+    notes: 'Yüksek limitli açık kaynaklı modeller.',
+  },
+  pollinations: {
+    id: 'pollinations',
+    name: 'Pollinations AI',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://gen.pollinations.ai/v1',
+    defaultModel: 'openai',
+    suggestedModels: ['openai', 'mistral', 'deepseek', 'gemini'],
+    keyPlaceholder: 'sk_... (veya boş bırakılabilir)',
+    requiresKey: false,
+    notes: 'Pollinations ücretsiz/anahtarlı çoklu model API.',
+  },
+  github_models: {
+    id: 'github_models',
+    name: 'GitHub Models (Ücretsiz Kota)',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'https://models.github.ai/inference',
+    defaultModel: 'openai/gpt-4o',
+    suggestedModels: ['openai/gpt-4o', 'openai/gpt-4.1', 'meta/llama-3.3-70b-instruct', 'deepseek/DeepSeek-R1'],
+    keyPlaceholder: 'ghp_... veya github_pat_...',
+    requiresKey: true,
+    notes: 'GitHub PAT token ile GPT-4o, Llama ve DeepSeek modellerine ücretsiz erişim.',
+  },
+  litellm: {
+    id: 'litellm',
+    name: 'LiteLLM Proxy',
+    group: 'router',
+    category: 'chat',
+    defaultBaseUrl: 'http://127.0.0.1:4000/v1',
+    defaultModel: 'gpt-4o',
+    suggestedModels: ['gpt-4o', 'claude-sonnet-4', 'gemini-2.5-flash'],
+    keyPlaceholder: 'sk-... (opsiyonel)',
+    requiresKey: false,
+    notes: 'Kendi LiteLLM proxy sunucuna bağlanır.',
+  },
+
+  // === 2. Hızlı GPU & Çıkarım Sağlayıcıları ===
+  nvidia: {
+    id: 'nvidia',
+    name: 'NVIDIA NIM (build.nvidia.com)',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://integrate.api.nvidia.com/v1',
+    defaultModel: 'deepseek-ai/deepseek-r1',
+    suggestedModels: [
+      'deepseek-ai/deepseek-r1',
+      'meta/llama-3.3-70b-instruct',
+      'qwen/qwen2.5-coder-32b-instruct',
+      'nvidia/llama-3.1-nemotron-70b-instruct',
+    ],
+    keyPlaceholder: 'nvapi-...',
+    requiresKey: true,
+    notes: 'NVIDIA NIM ücretsiz kredi ve kurumsal çıkarım API kataloğu.',
+  },
+  groq: {
+    id: 'groq',
+    name: 'Groq (Ultra Hızlı + Whisper)',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+    suggestedModels: [
+      'llama-3.3-70b-versatile',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'qwen-qwq-32b',
+    ],
+    keyPlaceholder: 'gsk_...',
+    requiresKey: true,
+    notes: 'Çok hızlı metin/görsel + Whisper ses çözümü.',
+  },
+  cerebras: {
+    id: 'cerebras',
+    name: 'Cerebras (Ücretsiz Yüksek Hız)',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.cerebras.ai/v1',
+    defaultModel: 'llama-3.3-70b',
+    suggestedModels: ['llama-3.3-70b', 'qwen-3-32b', 'llama3.1-8b'],
+    keyPlaceholder: 'csk-...',
+    requiresKey: true,
+    notes: 'Dünyanın en hızlı çıkarım yongalarından biri, ücretsiz API kotası verir.',
+  },
+  sambanova: {
+    id: 'sambanova',
+    name: 'SambaNova Cloud',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.sambanova.ai/v1',
+    defaultModel: 'Meta-Llama-3.3-70B-Instruct',
+    suggestedModels: ['Meta-Llama-3.3-70B-Instruct', 'DeepSeek-R1', 'Qwen2.5-72B-Instruct'],
+    keyPlaceholder: 'SambaNova API Key...',
+    requiresKey: true,
+    notes: 'Hızlı açık kaynaklı Llama/DeepSeek/Qwen çıkarımı.',
+  },
+  fireworks: {
+    id: 'fireworks',
+    name: 'Fireworks AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.fireworks.ai/inference/v1',
+    defaultModel: 'accounts/fireworks/models/deepseek-v3',
+    suggestedModels: [
+      'accounts/fireworks/models/deepseek-v3',
+      'accounts/fireworks/models/llama-v3p3-70b-instruct',
+      'accounts/fireworks/models/qwen2p5-72b-instruct',
+    ],
+    keyPlaceholder: 'fw_...',
+    requiresKey: true,
+    notes: 'Fireworks sunucusuz hızlı model çıkarımı.',
+  },
+  together: {
+    id: 'together',
+    name: 'Together AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.together.xyz/v1',
+    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+    suggestedModels: [
+      'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+      'Qwen/Qwen2.5-72B-Instruct-Turbo',
+      'deepseek-ai/DeepSeek-V3',
+    ],
+    keyPlaceholder: 'Together API key...',
+    requiresKey: true,
+    notes: 'Açık kaynaklı modeller.',
+  },
+  deepinfra: {
+    id: 'deepinfra',
+    name: 'DeepInfra',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.deepinfra.com/v1/openai',
+    defaultModel: 'deepseek-ai/DeepSeek-V3',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'],
+    keyPlaceholder: 'DeepInfra API Key...',
+    requiresKey: true,
+    notes: 'Ekonomik açık kaynaklı LLM API.',
+  },
+  hyperbolic: {
+    id: 'hyperbolic',
+    name: 'Hyperbolic AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.hyperbolic.xyz/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct', 'meta-llama/Llama-3.3-70B-Instruct'],
+    keyPlaceholder: 'Hyperbolic API Key...',
+    requiresKey: true,
+    notes: 'Açık kaynaklı modeller için GPU bulutu.',
+  },
+  nebius: {
+    id: 'nebius',
+    name: 'Nebius Token Factory',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.tokenfactory.nebius.com/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'],
+    keyPlaceholder: 'Nebius API Key...',
+    requiresKey: true,
+    notes: 'Nebius AI Studio / Token Factory.',
+  },
+  novita: {
+    id: 'novita',
+    name: 'Novita AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.novita.ai/v3/openai',
+    defaultModel: 'deepseek/deepseek-v3',
+    suggestedModels: ['deepseek/deepseek-v3', 'meta-llama/llama-3.3-70b-instruct', 'qwen/qwen-2.5-72b-instruct'],
+    keyPlaceholder: 'Novita API Key...',
+    requiresKey: true,
+    notes: 'Novita OpenAI-uyumlu çıkarım API.',
+  },
+  siliconflow: {
+    id: 'siliconflow',
+    name: 'SiliconFlow',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.siliconflow.com/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3',
+    suggestedModels: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct', 'THUDM/glm-4-9b-chat'],
+    keyPlaceholder: 'sk-...',
+    requiresKey: true,
+    notes: 'SiliconFlow global API (Çin uç noktası için api.siliconflow.cn/v1 yazabilirsiniz).',
+  },
+  venice: {
+    id: 'venice',
+    name: 'Venice AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.venice.ai/api/v1',
+    defaultModel: 'llama-3.3-70b',
+    suggestedModels: ['llama-3.3-70b', 'deepseek-r1-671b', 'qwen3-235b'],
+    keyPlaceholder: 'Venice API Key...',
+    requiresKey: true,
+    notes: 'Kayıt tutmayan gizlilik odaklı AI API.',
+  },
+  featherless: {
+    id: 'featherless',
+    name: 'Featherless AI',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.featherless.ai/v1',
+    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct',
+    suggestedModels: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'],
+    keyPlaceholder: 'rc_...',
+    requiresKey: true,
+    notes: 'Binlerce açık kaynak HuggingFace modelini sunucusuz çalıştırır.',
+  },
+  huggingface: {
+    id: 'huggingface',
+    name: 'HuggingFace Inference',
+    group: 'inference',
+    category: 'chat',
+    defaultBaseUrl: 'https://router.huggingface.co/v1',
+    defaultModel: 'Qwen/Qwen2.5-72B-Instruct',
+    suggestedModels: ['Qwen/Qwen2.5-72B-Instruct', 'meta-llama/Llama-3.3-70B-Instruct'],
+    keyPlaceholder: 'hf_...',
+    requiresKey: true,
+    notes: 'HuggingFace Router API.',
+  },
+
+  // === 3. Büyük Resmi Model Sağlayıcıları ===
   gemini: {
     id: 'gemini',
     name: 'Google Gemini',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-flash',
@@ -46,9 +360,22 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
     requiresKey: true,
     notes: 'MP4 video, MP3 ses, PDF ve görselleri doğrudan Files API ile işler.',
   },
+  openai: {
+    id: 'openai',
+    name: 'OpenAI (GPT / o-serisi)',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o',
+    suggestedModels: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'o4-mini', 'gpt-4o-audio-preview'],
+    keyPlaceholder: 'sk-proj-... veya sk-...',
+    requiresKey: true,
+    notes: 'Görsel, ses (Whisper/Audio) ve belge analizi destekler.',
+  },
   anthropic: {
     id: 'anthropic',
     name: 'Anthropic Claude',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://api.anthropic.com/v1',
     defaultModel: 'claude-sonnet-4-20250514',
@@ -61,41 +388,10 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
     requiresKey: true,
     notes: 'Görsel ve native PDF analizi destekler.',
   },
-  openrouter: {
-    id: 'openrouter',
-    name: 'OpenRouter (100+ Model)',
-    category: 'chat',
-    defaultBaseUrl: 'https://openrouter.ai/api/v1',
-    defaultModel: 'google/gemini-2.5-flash',
-    suggestedModels: [
-      'google/gemini-2.5-flash',
-      'anthropic/claude-sonnet-4',
-      'openai/gpt-4o',
-      'deepseek/deepseek-chat-v3-0324',
-      'meta-llama/llama-4-maverick',
-    ],
-    keyPlaceholder: 'sk-or-v1-...',
-    requiresKey: true,
-    notes: 'Tek API key ile tüm popüler modellere erişim.',
-  },
-  groq: {
-    id: 'groq',
-    name: 'Groq (Ultra Hızlı + Whisper)',
-    category: 'chat',
-    defaultBaseUrl: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
-    suggestedModels: [
-      'llama-3.3-70b-versatile',
-      'meta-llama/llama-4-scout-17b-16e-instruct',
-      'qwen-qwq-32b',
-    ],
-    keyPlaceholder: 'gsk_...',
-    requiresKey: true,
-    notes: 'Çok hızlı metin/görsel + ücretsiz/ucuz Whisper ses çözümü.',
-  },
   xai: {
     id: 'xai',
     name: 'xAI (Grok)',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://api.x.ai/v1',
     defaultModel: 'grok-3',
@@ -107,6 +403,7 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://api.deepseek.com/v1',
     defaultModel: 'deepseek-chat',
@@ -118,6 +415,7 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
   mistral: {
     id: 'mistral',
     name: 'Mistral AI',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://api.mistral.ai/v1',
     defaultModel: 'mistral-large-latest',
@@ -126,23 +424,10 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
     requiresKey: true,
     notes: 'Pixtral ile görsel ve Codestral ile kod desteği.',
   },
-  together: {
-    id: 'together',
-    name: 'Together AI',
-    category: 'chat',
-    defaultBaseUrl: 'https://api.together.xyz/v1',
-    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
-    suggestedModels: [
-      'meta-llama/Llama-3.3-70B-Instruct-Turbo',
-      'Qwen/Qwen2.5-72B-Instruct-Turbo',
-    ],
-    keyPlaceholder: 'Together API key...',
-    requiresKey: true,
-    notes: 'Açık kaynaklı modeller.',
-  },
   perplexity: {
     id: 'perplexity',
     name: 'Perplexity (Web Aramalı)',
+    group: 'major',
     category: 'chat',
     defaultBaseUrl: 'https://api.perplexity.ai',
     defaultModel: 'sonar-pro',
@@ -151,20 +436,84 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
     requiresKey: true,
     notes: 'Canlı internet aramalı yanıtlar.',
   },
-  huggingface: {
-    id: 'huggingface',
-    name: 'HuggingFace Inference',
+  cohere: {
+    id: 'cohere',
+    name: 'Cohere (Command A/R+)',
+    group: 'major',
     category: 'chat',
-    defaultBaseUrl: 'https://router.huggingface.co/v1',
-    defaultModel: 'Qwen/Qwen2.5-72B-Instruct',
-    suggestedModels: ['Qwen/Qwen2.5-72B-Instruct', 'meta-llama/Llama-3.3-70B-Instruct'],
-    keyPlaceholder: 'hf_...',
+    defaultBaseUrl: 'https://api.cohere.ai/compatibility/v1',
+    defaultModel: 'command-a-03-2025',
+    suggestedModels: ['command-a-03-2025', 'command-r-plus-08-2024', 'command-r-08-2024'],
+    keyPlaceholder: 'Cohere API Key...',
     requiresKey: true,
-    notes: 'HuggingFace Router API.',
+    notes: 'Cohere OpenAI-uyumluluk uç noktası.',
   },
+  moonshot: {
+    id: 'moonshot',
+    name: 'Moonshot AI (Kimi)',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.moonshot.ai/v1',
+    defaultModel: 'kimi-k2-0711-preview',
+    suggestedModels: ['kimi-k2-0711-preview', 'moonshot-v1-128k', 'moonshot-v1-32k'],
+    keyPlaceholder: 'sk-...',
+    requiresKey: true,
+    notes: 'Kimi / Moonshot uzun bağlamlı modeller.',
+  },
+  dashscope: {
+    id: 'dashscope',
+    name: 'Alibaba Qwen (DashScope)',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    defaultModel: 'qwen-max',
+    suggestedModels: ['qwen-max', 'qwen-plus', 'qwen-coder-plus', 'qwen-vl-max'],
+    keyPlaceholder: 'sk-...',
+    requiresKey: true,
+    notes: 'Alibaba Cloud resmi Qwen API.',
+  },
+  zhipu: {
+    id: 'zhipu',
+    name: 'Zhipu AI (GLM)',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    defaultModel: 'glm-4-plus',
+    suggestedModels: ['glm-4-plus', 'glm-4-flash', 'glm-4v-plus'],
+    keyPlaceholder: 'Zhipu API Key...',
+    requiresKey: true,
+    notes: 'GLM-4 ve GLM-4-Flash ücretsiz/ücretli modeller.',
+  },
+  minimax: {
+    id: 'minimax',
+    name: 'MiniMax (Chat)',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.minimax.io/v1',
+    defaultModel: 'MiniMax-M1',
+    suggestedModels: ['MiniMax-M1', 'MiniMax-Text-01'],
+    keyPlaceholder: 'MiniMax API Key...',
+    requiresKey: true,
+    notes: 'MiniMax OpenAI-uyumlu metin API.',
+  },
+  cloudflare: {
+    id: 'cloudflare',
+    name: 'Cloudflare Workers AI',
+    group: 'major',
+    category: 'chat',
+    defaultBaseUrl: 'https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1',
+    defaultModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    suggestedModels: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen2.5-coder-32b-instruct'],
+    keyPlaceholder: 'Cloudflare API Token...',
+    requiresKey: true,
+    notes: 'Base URL içindeki ACCOUNT_ID kısmını kendi Cloudflare hesap ID ile değiştirin.',
+  },
+
+  // === 4. Yerel & Özel ===
   ollama: {
     id: 'ollama',
-    name: 'Ollama / Yerel Sunucu',
+    name: 'Ollama / Termux Yerel',
+    group: 'local',
     category: 'chat',
     defaultBaseUrl: 'http://127.0.0.1:11434/v1',
     defaultModel: 'llama3.2',
@@ -173,9 +522,22 @@ export const CHAT_PROVIDER_PRESETS: Record<ChatProviderKind, ProviderPreset> = {
     requiresKey: false,
     notes: 'Cihazda veya yerel ağda çalışan modeller (Termux Ollama dahil).',
   },
+  lmstudio: {
+    id: 'lmstudio',
+    name: 'LM Studio / vLLM / Jan',
+    group: 'local',
+    category: 'chat',
+    defaultBaseUrl: 'http://127.0.0.1:1234/v1',
+    defaultModel: 'local-model',
+    suggestedModels: ['local-model'],
+    keyPlaceholder: 'Opsiyonel',
+    requiresKey: false,
+    notes: 'Aynı Wi-Fi ağındaki bilgisayarın yerel sunucusuna bağlanır.',
+  },
   custom_openai: {
     id: 'custom_openai',
     name: 'Özel OpenAI-Uyumlu API',
+    group: 'local',
     category: 'chat',
     defaultBaseUrl: 'https://api.example.com/v1',
     defaultModel: 'custom-model',
@@ -190,6 +552,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   gemini_veo: {
     id: 'gemini_veo',
     name: 'Google Veo (Gemini API Key)',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'veo-2.0-generate-001',
@@ -201,6 +564,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   openai_sora: {
     id: 'openai_sora',
     name: 'OpenAI Sora',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.openai.com/v1',
     defaultModel: 'sora-2',
@@ -212,6 +576,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   runway: {
     id: 'runway',
     name: 'Runway (Gen-3 / Gen-4)',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.dev.runwayml.com/v1',
     defaultModel: 'gen4_turbo',
@@ -223,6 +588,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   luma: {
     id: 'luma',
     name: 'Luma Dream Machine (Ray)',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.lumalabs.ai/dream-machine/v1',
     defaultModel: 'ray-2',
@@ -234,6 +600,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   fal: {
     id: 'fal',
     name: 'fal.ai (Kling / Wan / Veo / Hailuo)',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://queue.fal.run',
     defaultModel: 'fal-ai/kling-video/v2/master/text-to-video',
@@ -250,6 +617,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   replicate: {
     id: 'replicate',
     name: 'Replicate Video Modelleri',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.replicate.com/v1',
     defaultModel: 'minimax/video-01',
@@ -261,6 +629,7 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
   kling: {
     id: 'kling',
     name: 'Kling AI (Resmi API)',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.klingai.com/v1',
     defaultModel: 'kling-v2-master',
@@ -269,9 +638,46 @@ export const VIDEO_PROVIDER_PRESETS: Record<VideoProviderKind, ProviderPreset> =
     requiresKey: true,
     notes: 'Kling doğrudan API veya Bearer token.',
   },
+  pika: {
+    id: 'pika',
+    name: 'Pika Labs (Pika 2.5)',
+    group: 'video',
+    category: 'video',
+    defaultBaseUrl: 'https://api.dev.pika.art/v1/media',
+    defaultModel: 'pika-2.5',
+    suggestedModels: ['pika-2.5', 'pika-2.2'],
+    keyPlaceholder: 'Pika X-API-Key...',
+    requiresKey: true,
+    notes: 'Pika resmi video oluşturma API.',
+  },
+  minimax_hailuo: {
+    id: 'minimax_hailuo',
+    name: 'MiniMax / Hailuo Video',
+    group: 'video',
+    category: 'video',
+    defaultBaseUrl: 'https://api.minimax.io/v1',
+    defaultModel: 'MiniMax-Hailuo-02',
+    suggestedModels: ['MiniMax-Hailuo-02', 'video-01'],
+    keyPlaceholder: 'MiniMax API Key...',
+    requiresKey: true,
+    notes: 'MiniMax Hailuo video üretimi.',
+  },
+  seedance: {
+    id: 'seedance',
+    name: 'BytePlus Seedance (ModelArk)',
+    group: 'video',
+    category: 'video',
+    defaultBaseUrl: 'https://ark.ap-southeast.bytepluses.com/api/v3',
+    defaultModel: 'seedance-1-0-pro-250528',
+    suggestedModels: ['seedance-1-0-pro-250528', 'seedance-1-0-lite-t2v-250428'],
+    keyPlaceholder: 'BytePlus ARK API Key...',
+    requiresKey: true,
+    notes: 'ByteDance Seedance video API.',
+  },
   custom_video: {
     id: 'custom_video',
     name: 'Özel Video API Endpoint',
+    group: 'video',
     category: 'video',
     defaultBaseUrl: 'https://api.example.com/v1/videos',
     defaultModel: 'custom-video-model',
@@ -290,6 +696,9 @@ export function detectProviderFromKey(
   if (key.startsWith('AIza')) {
     return { provider: 'gemini', category: 'chat', label: 'Google Gemini (Veo Video dahil)' };
   }
+  if (key.startsWith('nvapi-')) {
+    return { provider: 'nvidia', category: 'chat', label: 'NVIDIA NIM' };
+  }
   if (key.startsWith('sk-ant-')) {
     return { provider: 'anthropic', category: 'chat', label: 'Anthropic Claude' };
   }
@@ -298,6 +707,18 @@ export function detectProviderFromKey(
   }
   if (key.startsWith('gsk_')) {
     return { provider: 'groq', category: 'chat', label: 'Groq' };
+  }
+  if (key.startsWith('csk-')) {
+    return { provider: 'cerebras', category: 'chat', label: 'Cerebras' };
+  }
+  if (key.startsWith('fw_')) {
+    return { provider: 'fireworks', category: 'chat', label: 'Fireworks AI' };
+  }
+  if (key.startsWith('cpk_')) {
+    return { provider: 'chutes', category: 'chat', label: 'Chutes AI' };
+  }
+  if (key.startsWith('ghp_') || key.startsWith('github_pat_')) {
+    return { provider: 'github_models', category: 'chat', label: 'GitHub Models' };
   }
   if (key.startsWith('xai-')) {
     return { provider: 'xai', category: 'chat', label: 'xAI Grok' };
@@ -321,7 +742,7 @@ export function detectProviderFromKey(
     return { provider: 'runway', category: 'video', label: 'Runway' };
   }
   if (key.startsWith('sk-')) {
-    return { provider: 'openai', category: 'chat', label: 'OpenAI (veya DeepSeek/Uyumlu)' };
+    return { provider: 'openai', category: 'chat', label: 'OpenAI (veya DeepSeek/Moonshot/Uyumlu)' };
   }
   return null;
 }
@@ -366,9 +787,20 @@ export async function fetchProviderModels(profile: ApiKeyProfile): Promise<strin
   }
   const res = await fetch(`${baseUrl}/models`, { headers });
   if (!res.ok) throw new Error(`Modeller alınamadı (${res.status})`);
-  const data = (await res.json()) as { data?: Array<{ id: string }>; models?: Array<{ id?: string; name?: string }> };
+  const data = (await res.json()) as
+    | Array<{ id?: string; name?: string } | string>
+    | { data?: Array<{ id?: string; name?: string }>; models?: Array<{ id?: string; name?: string }> };
+  if (Array.isArray(data)) {
+    return data
+      .map((m) => (typeof m === 'string' ? m : m.id || m.name || ''))
+      .filter(Boolean)
+      .sort();
+  }
   if (Array.isArray(data.data)) {
-    return data.data.map((m) => m.id).sort();
+    return data.data
+      .map((m) => m.id || m.name || '')
+      .filter(Boolean)
+      .sort();
   }
   if (Array.isArray(data.models)) {
     return data.models.map((m) => m.id || m.name || '').filter(Boolean);

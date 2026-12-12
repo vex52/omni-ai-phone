@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { detectProviderFromKey } from '../providers';
+import {
+  CHAT_PROVIDER_PRESETS,
+  VIDEO_PROVIDER_PRESETS,
+  detectProviderFromKey,
+} from '../providers';
 import { inferAttachmentKind, inferSafeMimeType } from '../fileProcessor';
 import {
   buildSystemPromptWithSkills,
@@ -12,15 +16,32 @@ import {
 describe('detectProviderFromKey', () => {
   it('detects major chat and video API key prefixes', () => {
     expect(detectProviderFromKey('AIzaSyDemoKey123')?.provider).toBe('gemini');
+    expect(detectProviderFromKey('nvapi-demo123')?.provider).toBe('nvidia');
     expect(detectProviderFromKey('sk-ant-api03-abc')?.provider).toBe('anthropic');
     expect(detectProviderFromKey('sk-or-v1-abc')?.provider).toBe('openrouter');
     expect(detectProviderFromKey('gsk_abc123')?.provider).toBe('groq');
+    expect(detectProviderFromKey('csk-abc123')?.provider).toBe('cerebras');
+    expect(detectProviderFromKey('fw_abc123')?.provider).toBe('fireworks');
+    expect(detectProviderFromKey('cpk_abc123')?.provider).toBe('chutes');
+    expect(detectProviderFromKey('ghp_abc123')?.provider).toBe('github_models');
+    expect(detectProviderFromKey('github_pat_abc123')?.provider).toBe('github_models');
     expect(detectProviderFromKey('xai-abc123')?.provider).toBe('xai');
     expect(detectProviderFromKey('hf_abc123')?.provider).toBe('huggingface');
     expect(detectProviderFromKey('r8_abc123')?.provider).toBe('replicate');
     expect(detectProviderFromKey('fal_abc123')?.provider).toBe('fal');
     expect(detectProviderFromKey('sk-proj-abc123')?.provider).toBe('openai');
     expect(detectProviderFromKey('unknown-key')).toBeNull();
+  });
+
+  it('includes OpenCode Zen, 9Router, NVIDIA NIM, and expanded video presets', () => {
+    expect(CHAT_PROVIDER_PRESETS.opencode_zen.defaultBaseUrl).toBe('https://opencode.ai/zen/v1');
+    expect(CHAT_PROVIDER_PRESETS['9router_local'].defaultBaseUrl).toBe('http://127.0.0.1:20128/v1');
+    expect(CHAT_PROVIDER_PRESETS['9router_cloud'].defaultBaseUrl).toBe('https://api.router9.com/v1');
+    expect(CHAT_PROVIDER_PRESETS.nvidia.defaultBaseUrl).toBe('https://integrate.api.nvidia.com/v1');
+    expect(Object.keys(CHAT_PROVIDER_PRESETS).length).toBeGreaterThanOrEqual(35);
+    expect(VIDEO_PROVIDER_PRESETS.pika.defaultBaseUrl).toBe('https://api.dev.pika.art/v1/media');
+    expect(VIDEO_PROVIDER_PRESETS.minimax_hailuo.defaultBaseUrl).toBe('https://api.minimax.io/v1');
+    expect(VIDEO_PROVIDER_PRESETS.seedance.defaultBaseUrl).toContain('bytepluses.com');
   });
 });
 

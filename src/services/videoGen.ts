@@ -499,6 +499,177 @@ export async function generateVideo(req: VideoGenerationRequest): Promise<VideoG
     throw new Error('Kling zaman aşımına uğradı.');
   }
 
+  if (provider === 'pika') {
+    const endpoint = imageBase64
+      ? `${baseUrl}/pika/${model}/image-to-video`
+      : `${baseUrl}/pika/${model}/text-to-video`;
+    const body: Record<string, unknown> = {
+      promptText: prompt,
+      aspectRatio,
+      duration: durationSec <= 5 ? 5 : 10,
+    };
+    if (imageBase64) {
+      body.image = `data:${imageMimeType};base64,${imageBase64}`;
+    }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': profile.apiKey,
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Pika hatası (${res.status}): ${err.slice(0, 350)}`);
+    }
+    const created = (await res.json()) as { id?: string; request_id?: string };
+    const reqId = created.request_id || created.id;
+    if (!reqId) throw new Error('Pika job ID dönmedi');
+    for (let attempt = 1; attempt <= 90; attempt++) {
+      onProgress?.(`Pika video oluşturuyor (${attempt * 4}s)...`);
+      await sleep(4000, signal);
+      const poll = await fetch(`${baseUrl}/jobs/${reqId}`, {
+        headers: { 'X-API-Key': profile.apiKey },
+        signal,
+      });
+      if (!poll.ok) continue;
+      const data = (await poll.json()) as {
+        status?: string;
+        videos?: Array<{ url?: string }>;
+        url?: string;
+      };
+      if (data.status === 'failed' || data.status === 'error') {
+        throw new Error('Pika video üretimi başarısız');
+      }
+      const vidUrl = data.videos?.[0]?.url || data.url;
+      if ((data.status === 'finished' || data.status === 'completed') && vidUrl) {
+        return {
+          jobId,
+          provider,
+          model,
+          prompt,
+          status: 'completed',
+          videoUrl: vidUrl,
+          aspectRatio,
+          durationSec,
+          createdAt,
+        };
+      }
+    }
+    throw new Error('Pika zaman aşımına uğradı.');
+  }
+
+  if (provider === 'minimax_hailuo') {
+    const res = await fetch(`${baseUrl}/video_generation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${profile.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        prompt,
+        duration: durationSec <= 6 ? 6 : 10,
+        ...(imageBase64 ? { first_frame_image: `data:${imageMimeType};base64,${imageBase64}` } : {}),
+      }),
+      signal,
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`MiniMax Hailuo hatası (${res.status}): ${err.slice(0, 350)}`);
+    }
+    const created = (await res.json()) as { task_id?: string };
+    if (!created.task_id) throw new Error('MiniMax task_id dönmedi');
+    for (let attempt = 1; attempt <= 90; attempt++) {
+      onProgress?.(`Hailuo video işleniyor (${attempt * 4}s)...`);
+      await sleep(4000, signal);
+      const poll = await fetch(`${baseUrl}/query/video_generation?task_id=${created.task_id}`, {
+        headers: { Authorization: `Bearer ${profile.apiKey}` },
+        signal,
+      });
+      if (!poll.ok) continue;
+      const pData = (await poll.json()) as { status?: string; file_id?: string };
+      if (pData.status === 'Fail') throw new Error('MiniMax Hailuo başarısız');
+      if (pData.status === 'Success' && pData.file_id) {
+        const fileRes = await fetch(`${baseUrl}/files/retrieve?file_id=${pData.file_id}`, {
+          headers: { Authorization: `Bearer ${profile.apiKey}` },
+          signal,
+        });
+        const fJson = (await fileRes.json()) as { file?: { download_url?: string } };
+        if (fJson.file?.download_url) {
+          return {
+            jobId,
+            provider,
+            model,
+            prompt,
+            status: 'completed',
+            videoUrl: fJson.file.download_url,
+            aspectRatio,
+            durationSec,
+            createdAt,
+          };
+        }
+      }
+    }
+    throw new Error('MiniMax Hailuo zaman aşımına uğradı.');
+  }
+
+  if (provider === 'seedance') {
+    const content: Array<Record<string, unknown>> = [{ type: 'text', text: `${prompt} --ratio ${aspectRatio}` }];
+    if (imageBase64) {
+      content.push({
+        type: 'image_url',
+        image_url: { url: `data:${imageMimeType};base64,${imageBase64}` },
+      });
+    }
+    const res = await fetch(`${baseUrl}/contents/generations/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${profile.apiKey}`,
+      },
+      body: JSON.stringify({ model, content }),
+      signal,
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`BytePlus Seedance hatası (${res.status}): ${err.slice(0, 350)}`);
+    }
+    const created = (await res.json()) as { id?: string };
+    if (!created.id) throw new Error('Seedance task id dönmedi');
+    for (let attempt = 1; attempt <= 90; attempt++) {
+      onProgress?.(`Seedance video üretiyor (${attempt * 4}s)...`);
+      await sleep(4000, signal);
+      const poll = await fetch(`${baseUrl}/contents/generations/tasks/${created.id}`, {
+        headers: { Authorization: `Bearer ${profile.apiKey}` },
+        signal,
+      });
+      if (!poll.ok) continue;
+      const pData = (await poll.json()) as {
+        status?: string;
+        content?: { video_url?: string };
+        error?: { message?: string };
+      };
+      if (pData.status === 'failed') throw new Error(pData.error?.message || 'Seedance başarısız');
+      if (pData.status === 'succeeded' && pData.content?.video_url) {
+        return {
+          jobId,
+          provider,
+          model,
+          prompt,
+          status: 'completed',
+          videoUrl: pData.content.video_url,
+          aspectRatio,
+          durationSec,
+          createdAt,
+        };
+      }
+    }
+    throw new Error('Seedance zaman aşımına uğradı.');
+  }
+
   // Custom generic video endpoint
   const res = await fetch(baseUrl, {
     method: 'POST',

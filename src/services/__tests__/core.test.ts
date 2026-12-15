@@ -12,6 +12,9 @@ import {
   importSkillsFromZip,
   parseSkillMarkdown,
 } from '../skillEngine';
+import { executeFuseCompletion } from '../services/../fuseEngine';
+import { getExtensionForLanguage } from '../../components/CodeBlockCard';
+import { ApiKeyProfile, FuseProfile } from '../../types';
 
 describe('detectProviderFromKey', () => {
   it('detects major chat and video API key prefixes', () => {
@@ -95,5 +98,90 @@ describe('skillEngine ZIP import & export', () => {
 
     const exportedBlob = await exportSkillToZip(skills[0]);
     expect(exportedBlob.size).toBeGreaterThan(50);
+  });
+});
+
+describe('fuseEngine & CodeBlockCard helpers', () => {
+  const keys: ApiKeyProfile[] = [
+    {
+      id: 'k1',
+      label: 'Gemini Key',
+      apiKey: 'AIza1',
+      provider: 'gemini',
+      category: 'chat',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      defaultModel: 'gemini-2.5-flash',
+      availableModels: ['gemini-2.5-flash'],
+      createdAt: 1,
+    },
+    {
+      id: 'k2',
+      label: 'NVIDIA Key',
+      apiKey: 'nvapi-1',
+      provider: 'nvidia',
+      category: 'chat',
+      baseUrl: 'https://integrate.api.nvidia.com/v1',
+      defaultModel: 'deepseek-ai/deepseek-r1',
+      availableModels: ['deepseek-ai/deepseek-r1'],
+      createdAt: 2,
+    },
+  ];
+
+  const baseFuse: FuseProfile = {
+    id: 'f1',
+    name: 'Fuse 1',
+    mode: 'synthesize',
+    members: [
+      { id: 'm1', keyId: 'k1', model: 'gemini-2.5-flash' },
+      { id: 'm2', keyId: 'k2', model: 'deepseek-ai/deepseek-r1' },
+    ],
+    synthesizerMemberId: 'm1',
+    createdAt: 1,
+  };
+
+  it('runs synthesize, parallel, and pipeline fuse modes cleanly', async () => {
+    const synthRes = await executeFuseCompletion({
+      fuse: baseFuse,
+      apiKeys: keys,
+      messages: [{ id: 'u1', role: 'user', content: 'Merhaba', createdAt: 1 }],
+      systemPrompt: 'sys',
+      completionFn: async ({ model, messages }) => {
+        const last = messages[messages.length - 1]?.content || '';
+        if (last.includes('birleştirmek')) return `SENTEZ:${model}`;
+        return `CEVAP:${model}`;
+      },
+    });
+    expect(synthRes.finalText).toBe('SENTEZ:gemini-2.5-flash');
+    expect(synthRes.contributions).toHaveLength(2);
+
+    const parRes = await executeFuseCompletion({
+      fuse: { ...baseFuse, mode: 'parallel' },
+      apiKeys: keys,
+      messages: [{ id: 'u1', role: 'user', content: 'Test', createdAt: 1 }],
+      systemPrompt: 'sys',
+      completionFn: async ({ model }) => `OUT:${model}`,
+    });
+    expect(parRes.finalText).toContain('OUT:gemini-2.5-flash');
+    expect(parRes.finalText).toContain('OUT:deepseek-ai/deepseek-r1');
+
+    const pipeRes = await executeFuseCompletion({
+      fuse: { ...baseFuse, mode: 'pipeline' },
+      apiKeys: keys,
+      messages: [{ id: 'u1', role: 'user', content: 'Kod yaz', createdAt: 1 }],
+      systemPrompt: 'sys',
+      completionFn: async ({ model, messages }) => {
+        const last = messages[messages.length - 1]?.content || '';
+        return `${model}|${last.slice(0, 15)}`;
+      },
+    });
+    expect(pipeRes.contributions).toHaveLength(2);
+    expect(pipeRes.finalText).toContain('deepseek-ai/deepseek-r1');
+  });
+
+  it('maps code languages to file extensions for Code Bubble downloads', () => {
+    expect(getExtensionForLanguage('python')).toBe('py');
+    expect(getExtensionForLanguage('tsx')).toBe('tsx');
+    expect(getExtensionForLanguage('html')).toBe('html');
+    expect(getExtensionForLanguage('unknownlang')).toBe('txt');
   });
 });

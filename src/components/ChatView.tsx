@@ -15,8 +15,10 @@ import {
   Sparkles,
   Square,
   X,
+  Zap,
 } from 'lucide-react';
 import { processAnyFile } from '../services/fileProcessor';
+import { executeFuseCompletion } from '../services/fuseEngine';
 import { sendChatCompletion } from '../services/providers';
 import {
   buildSystemPromptWithSkills,
@@ -27,6 +29,7 @@ import { generateVideo } from '../services/videoGen';
 import { useAppStore } from '../store/useAppStore';
 import { ChatMessage, ProcessedAttachment } from '../types';
 import { PlusSheet } from './PlusSheet';
+import { CodeBlockCard } from './CodeBlockCard';
 
 interface ChatViewProps {
   onOpenDrawer: () => void;
@@ -49,6 +52,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
     activeVideoModel,
     activeWhisperKeyId,
     setActiveChatKey,
+    fuses,
+    activeFuseId,
+    setActiveFuse,
     conversations,
     activeConversationId,
     addMessage,
@@ -62,6 +68,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   const chatKeys = apiKeys.filter((k) => k.category === 'chat');
   const activeChatKey = chatKeys.find((k) => k.id === activeChatKeyId) || chatKeys[0] || null;
+  const activeFuse = fuses.find((f) => f.id === activeFuseId) || null;
   const videoKeys = apiKeys.filter((k) => k.category === 'video');
   const activeVideoKey = videoKeys.find((k) => k.id === activeVideoKeyId) || videoKeys[0] || null;
   const whisperKey = apiKeys.find((k) => k.id === activeWhisperKeyId);
@@ -218,14 +225,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
       return;
     }
 
-    if (!activeChatKey) {
-      showToast('Devam etmek için önce bir API Key ekle.');
+    if (!activeFuse && !activeChatKey) {
+      showToast('Devam etmek için önce bir API Key veya Fuse ekle.');
       onOpenKeys();
       return;
     }
 
     const currentAttachments = [...attachments];
-    const model = activeChatModel || activeChatKey.defaultModel;
+    const model = activeFuse
+      ? `${activeFuse.name} (${activeFuse.members.length} model)`
+      : activeChatModel || activeChatKey!.defaultModel;
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
@@ -241,8 +250,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
       id: botId,
       role: 'assistant',
       content: '',
+      fuseName: activeFuse?.name,
       modelUsed: model,
-      providerUsed: activeChatKey.provider,
+      providerUsed: activeFuse ? 'fuse' : activeChatKey?.provider,
       createdAt: Date.now(),
     });
 
@@ -255,18 +265,42 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
     try {
       const fullSystemPrompt = buildSystemPromptWithSkills(globalSystemPrompt, skills, trimmed);
-      const reply = await sendChatCompletion({
-        profile: activeChatKey,
-        model,
-        messages: historyPlusUser,
-        systemPrompt: fullSystemPrompt,
-        attachments: currentAttachments,
-        signal: ac.signal,
-        onToken: (partial) => {
-          updateMessage(activeConv.id, botId, { content: partial });
-        },
-      });
-      updateMessage(activeConv.id, botId, { content: reply || '(Boş yanıt)' });
+      if (activeFuse) {
+        const result = await executeFuseCompletion({
+          fuse: activeFuse,
+          apiKeys,
+          messages: historyPlusUser,
+          systemPrompt: fullSystemPrompt,
+          attachments: currentAttachments,
+          signal: ac.signal,
+          onProgress: (statusTxt, contribs) => {
+            updateMessage(activeConv.id, botId, {
+              content: `*${statusTxt}*`,
+              ...(contribs ? { fuseContributions: contribs } : {}),
+            });
+          },
+          onToken: (partial) => {
+            updateMessage(activeConv.id, botId, { content: partial });
+          },
+        });
+        updateMessage(activeConv.id, botId, {
+          content: result.finalText || '(Boş yanıt)',
+          fuseContributions: result.contributions,
+        });
+      } else {
+        const reply = await sendChatCompletion({
+          profile: activeChatKey!,
+          model,
+          messages: historyPlusUser,
+          systemPrompt: fullSystemPrompt,
+          attachments: currentAttachments,
+          signal: ac.signal,
+          onToken: (partial) => {
+            updateMessage(activeConv.id, botId, { content: partial });
+          },
+        });
+        updateMessage(activeConv.id, botId, { content: reply || '(Boş yanıt)' });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata';
       updateMessage(activeConv.id, botId, {
@@ -307,18 +341,43 @@ export const ChatView: React.FC<ChatViewProps> = ({
           <Menu className="h-5 w-5" />
         </button>
 
-        {chatKeys.length > 0 ? (
-          <div className="flex max-w-[55vw] items-center gap-1 rounded-full border border-zinc-800 bg-surface-850 px-2.5 py-1">
+        {chatKeys.length > 0 || fuses.length > 0 ? (
+          <div
+            className={`flex max-w-[55vw] items-center gap-1 rounded-full border px-2.5 py-1 ${
+              activeFuse
+                ? 'border-amber-500/50 bg-amber-500/15'
+                : 'border-zinc-800 bg-surface-850'
+            }`}
+          >
+            {activeFuse && <Zap className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
             <select
-              value={activeChatKey?.id || ''}
-              onChange={(e) => setActiveChatKey(e.target.value)}
+              value={activeFuse ? `fuse:${activeFuse.id}` : activeChatKey?.id || ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('fuse:')) {
+                  setActiveFuse(val.slice(5));
+                } else {
+                  setActiveChatKey(val);
+                }
+              }}
               className="max-w-[140px] truncate bg-transparent text-xs font-medium text-zinc-100 focus:outline-none"
             >
-              {chatKeys.map((k) => (
-                <option key={k.id} value={k.id} className="bg-surface-900">
-                  {k.label} · {k.defaultModel}
-                </option>
-              ))}
+              {fuses.length > 0 && (
+                <optgroup label="⚡ Fuse (Birleşik Modeller)" className="bg-surface-900">
+                  {fuses.map((f) => (
+                    <option key={f.id} value={`fuse:${f.id}`} className="bg-surface-900">
+                      ⚡ {f.name} ({f.members.length} model)
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Tekil API Keyler" className="bg-surface-900">
+                {chatKeys.map((k) => (
+                  <option key={k.id} value={k.id} className="bg-surface-900">
+                    {k.label} · {k.defaultModel}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
         ) : (
@@ -493,15 +552,62 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 {/* Message Text */}
                 {msg.content ? (
                   <div className="prose prose-invert prose-sm max-w-none break-words">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        pre: ({ children }) => <>{children}</>,
+                        code: ({ className, children, ...props }) => {
+                          const match = /language-([\w-]+)/.exec(className || '');
+                          const raw = String(children).replace(/\n$/, '');
+                          const isBlock = Boolean(match) || raw.includes('\n');
+                          if (isBlock) {
+                            return <CodeBlockCard language={match?.[1]} code={raw} />;
+                          }
+                          return (
+                            <code
+                              {...props}
+                              className="rounded bg-zinc-800/90 px-1.5 py-0.5 font-mono text-[12px] text-indigo-300"
+                            >
+                              {children}
+                            </code>
+                          );
+                        },
+                      }}
+                    >
+                      {msg.content}
+                    </ReactMarkdown>
                   </div>
                 ) : (
                   <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
                 )}
 
+                {msg.fuseContributions && msg.fuseContributions.length > 0 && (
+                  <details className="mt-2 rounded-xl border border-amber-500/25 bg-surface-950/70 p-2 text-xs">
+                    <summary className="cursor-pointer font-medium text-amber-300">
+                      ⚡ Model Katkıları ({msg.fuseContributions.length})
+                    </summary>
+                    <div className="mt-2 space-y-2 border-t border-zinc-800 pt-2">
+                      {msg.fuseContributions.map((c) => (
+                        <div key={c.memberId} className="rounded-lg bg-surface-900 p-2">
+                          <div className="mb-1 text-[11px] font-semibold text-zinc-300">
+                            {c.model} ({c.providerLabel})
+                          </div>
+                          {c.error ? (
+                            <p className="text-[11px] text-rose-400">Hata: {c.error}</p>
+                          ) : (
+                            <p className="whitespace-pre-wrap text-[11px] text-zinc-400">
+                              {c.content}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
                 {!isUser && msg.content && (
                   <div className="mt-1.5 flex items-center justify-between border-t border-zinc-800/70 pt-1 text-[10px] text-zinc-500">
-                    <span>{msg.modelUsed || ''}</span>
+                    <span>{msg.fuseName ? `⚡ ${msg.fuseName}` : msg.modelUsed || ''}</span>
                     <button
                       onClick={() => copyMessage(msg.id, msg.content)}
                       className="flex items-center gap-1 text-zinc-400 hover:text-zinc-200"

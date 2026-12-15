@@ -4,6 +4,7 @@ import {
   ApiKeyProfile,
   ChatMessage,
   Conversation,
+  FuseProfile,
   Skill,
   VideoGenerationResult,
 } from '../types';
@@ -19,6 +20,8 @@ interface AppState {
 
   conversations: Conversation[];
   activeConversationId: string;
+  fuses: FuseProfile[];
+  activeFuseId: string | null;
   skills: Skill[];
   videoJobs: VideoGenerationResult[];
   globalSystemPrompt: string;
@@ -29,6 +32,11 @@ interface AppState {
   setActiveChatKey: (id: string, model?: string) => void;
   setActiveVideoKey: (id: string, model?: string) => void;
   setActiveWhisperKey: (id: string | null) => void;
+
+  addFuse: (fuse: Omit<FuseProfile, 'id' | 'createdAt'>) => string;
+  updateFuse: (id: string, patch: Partial<FuseProfile>) => void;
+  deleteFuse: (id: string) => void;
+  setActiveFuse: (id: string | null) => void;
 
   createConversation: () => string;
   selectConversation: (id: string) => void;
@@ -71,6 +79,8 @@ export const useAppStore = create<AppState>()(
 
       conversations: [initialConv],
       activeConversationId: initialConv.id,
+      fuses: [],
+      activeFuseId: null,
       skills: DEFAULT_BUILTIN_SKILLS,
       videoJobs: [],
       globalSystemPrompt:
@@ -129,6 +139,7 @@ export const useAppStore = create<AppState>()(
         set({
           activeChatKeyId: id,
           activeChatModel: model || key?.defaultModel || '',
+          activeFuseId: null,
         });
       },
 
@@ -141,6 +152,35 @@ export const useAppStore = create<AppState>()(
       },
 
       setActiveWhisperKey: (id) => set({ activeWhisperKeyId: id }),
+
+      addFuse: (fuse) => {
+        const id = crypto.randomUUID ? crypto.randomUUID() : `fuse-${Date.now()}`;
+        const count = get().fuses.length + 1;
+        const full: FuseProfile = {
+          ...fuse,
+          name: fuse.name.trim() || `Fuse ${count}`,
+          id,
+          createdAt: Date.now(),
+        };
+        set((state) => ({
+          fuses: [...state.fuses, full],
+          activeFuseId: id,
+        }));
+        return id;
+      },
+
+      updateFuse: (id, patch) =>
+        set((state) => ({
+          fuses: state.fuses.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+        })),
+
+      deleteFuse: (id) =>
+        set((state) => ({
+          fuses: state.fuses.filter((f) => f.id !== id),
+          activeFuseId: state.activeFuseId === id ? null : state.activeFuseId,
+        })),
+
+      setActiveFuse: (id) => set({ activeFuseId: id }),
 
       createConversation: () => {
         const conv = createEmptyConversation();

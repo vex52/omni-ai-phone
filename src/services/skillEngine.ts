@@ -314,4 +314,18 @@ export const DEFAULT_BUILTIN_SKILLS: Skill[] = [
     resources: [],
     createdAt: 2,
   },
+  {
+    id: 'builtin-software-coder',
+    slug: 'kod',
+    name: 'Yazılım & Kod Geliştirici',
+    description: 'Temiz, çalışır, dil etiketli kod blokları (code baloncuğu) ve tam projeler üretir.',
+    instructions:
+      'Kullanıcı yazılım, uygulama, script veya hata düzeltme istediğinde tüm kodları mutlaka dil etiketiyle (ör. ```python, ```tsx, ```html) eksiksiz kod blokları içinde yaz; yarım kod veya "...geri kalanı" bırakma.',
+    triggers: ['/kod'],
+    version: '1.0',
+    enabled: true,
+    source: 'builtin',
+    resources: [],
+    createdAt: 3,
+  },
 ];

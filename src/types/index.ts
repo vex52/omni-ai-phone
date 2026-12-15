@@ -128,12 +128,39 @@ export interface VideoGenerationResult {
   createdAt: number;
 }
 
+export type FuseMode = 'synthesize' | 'parallel' | 'pipeline';
+
+export interface FuseMember {
+  id: string;
+  keyId: string;
+  model: string;
+}
+
+export interface FuseProfile {
+  id: string;
+  name: string;
+  mode: FuseMode;
+  members: FuseMember[];
+  synthesizerMemberId?: string;
+  createdAt: number;
+}
+
+export interface FuseContribution {
+  memberId: string;
+  providerLabel: string;
+  model: string;
+  content: string;
+  error?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
   attachments?: Omit<ProcessedAttachment, 'rawFile'>[];
   videoResult?: VideoGenerationResult;
+  fuseName?: string;
+  fuseContributions?: FuseContribution[];
   modelUsed?: string;
   providerUsed?: string;
   createdAt: number;

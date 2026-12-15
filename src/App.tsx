@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { ChatView } from './components/ChatView';
+import { FuseModal } from './components/FuseModal';
 import { KeysModal } from './components/KeysModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { SkillsModal } from './components/SkillsModal';
 import { VideoStudioModal } from './components/VideoStudioModal';
 import { useAppStore } from './store/useAppStore';
+import { FuseProfile } from './types';
 
 export const App: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [fuseOpen, setFuseOpen] = useState(false);
+  const [editingFuse, setEditingFuse] = useState<FuseProfile | null>(null);
 
   const { activeConversationId, addMessage } = useAppStore();
 
@@ -29,6 +33,21 @@ export const App: React.FC = () => {
         onOpenKeys={() => setKeysOpen(true)}
         onOpenSkills={() => setSkillsOpen(true)}
         onOpenVideo={() => setVideoOpen(true)}
+        onCreateFuse={() => {
+          setEditingFuse(null);
+          setFuseOpen(true);
+        }}
+        onEditFuse={(fuse) => {
+          setEditingFuse(fuse);
+          setFuseOpen(true);
+        }}
+      />
+
+      <FuseModal
+        open={fuseOpen}
+        editingFuse={editingFuse}
+        onClose={() => setFuseOpen(false)}
+        onOpenKeys={() => setKeysOpen(true)}
       />
 
       <KeysModal open={keysOpen} onClose={() => setKeysOpen(false)} />
